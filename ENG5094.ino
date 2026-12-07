@@ -53,6 +53,7 @@ class Room {
 
     std::optional<MQ135> mq135;
     const int ppm_vpin = -1;
+    const float ppm_mul = 1.0;
 
     const int led_pin  = -1;
     const int led_vpin = -1;
@@ -68,7 +69,9 @@ class Room {
 
     void begin() {
       if (dht.has_value()) dht.value().begin();
+      if (led_pin != -1) pinMode(led_pin, OUTPUT);
       if (servo_pin != -1) {
+        pinMode(servo_pin, OUTPUT);
         servo.attach(servo_pin);
         servo.write(init_servo_angle);
         Blynk.virtualWrite(servo_vpin, init_servo_angle);
@@ -117,8 +120,8 @@ class Room {
 
     void sendMQ135(std::optional<RoomData> dht_data = std::nullopt) {
       if (mq135.has_value()) {
-        if (dht_data.has_value()) data.ppm = mq135.value().getCorrectedPPM(dht_data.value().temperature, dht_data.value().humidity);
-        else data.ppm = mq135.value().getPPM();
+        if (dht_data.has_value()) data.ppm = mq135.value().getCorrectedPPM(dht_data.value().temperature, dht_data.value().humidity) * ppm_mul;
+        else data.ppm = mq135.value().getPPM() * ppm_mul;
 
         // Check whether the sensor reading is valid
         if (isnan(data.ppm)) {
@@ -148,6 +151,9 @@ class Room {
     void setLED(int status, bool report = true) {
       if (led_pin != -1) {
         if (report) Blynk.virtualWrite(this->led_vpin, status);
+        Serial.print("Set LED ");
+        Serial.print(led_pin);
+        Serial.println(status ? " on" : " off");
         digitalWrite(led_pin, status);
       }
     }
@@ -170,34 +176,37 @@ class Room {
     Room(const char* name) : name(name), init_servo_angle(-1) {};
 
     Room(const char* name, DHT dht, const int temperature_vpin, const int humidity_vpin, std::function<void(Room &room)> process = [](Room &room){}) :
-      Room(name, dht, temperature_vpin, humidity_vpin, std::nullopt, -1, -1, -1, -1, -1, -1, process) {};
-    Room(const char* name, MQ135 mq135, const int ppm_vpin, std::function<void(Room &room)> process = [](Room &room){}) :
-      Room(name, std::nullopt, -1, -1, mq135, ppm_vpin, -1, -1, -1, -1, -1, process) {};
+      Room(name, dht, temperature_vpin, humidity_vpin, std::nullopt, -1, 1.0, -1, -1, -1, -1, -1, process) {};
+    Room(const char* name, MQ135 mq135, const int ppm_vpin, const float ppm_mul, std::function<void(Room &room)> process = [](Room &room){}) :
+      Room(name, std::nullopt, -1, -1, mq135, ppm_vpin, ppm_mul, -1, -1, -1, -1, -1, process) {};
     Room(const char* name, const int led_pin, const int led_vpin, std::function<void(Room &room)> process = [](Room &room){}) :
-      Room(name, std::nullopt, -1, -1, std::nullopt, -1, led_pin, led_vpin, -1, -1, -1, process) {};
+      Room(name, std::nullopt, -1, -1, std::nullopt, -1, 1.0, led_pin, led_vpin, -1, -1, -1, process) {};
     Room(const char* name, const int servo_pin, const int servo_vpin, const int init_servo_angle, std::function<void(Room &room)> process = [](Room &room){}) :
-      Room(name, std::nullopt, -1, -1, std::nullopt, -1, -1, -1, servo_pin, servo_vpin, init_servo_angle, process) {};
+      Room(name, std::nullopt, -1, -1, std::nullopt, -1, 1.0, -1, -1, servo_pin, servo_vpin, init_servo_angle, process) {};
 
     Room(const char* name, DHT dht, const int temperature_vpin, const int humidity_vpin, const int led_pin, const int led_vpin, std::function<void(Room &room)> process = [](Room &room){}) :
-      Room(name, dht, temperature_vpin, humidity_vpin, std::nullopt, -1, led_pin, led_vpin, -1, -1, -1, process) {};
-    Room(const char* name, MQ135 mq135, const int ppm_vpin, const int led_pin, const int led_vpin, std::function<void(Room &room)> process = [](Room &room){}) :
-      Room(name, std::nullopt, -1, -1, mq135, ppm_vpin, led_pin, led_vpin, -1, -1, -1, process) {};
+      Room(name, dht, temperature_vpin, humidity_vpin, std::nullopt, -1, 1.0, led_pin, led_vpin, -1, -1, -1, process) {};
+    Room(const char* name, MQ135 mq135, const int ppm_vpin, const float ppm_mul, const int led_pin, const int led_vpin, std::function<void(Room &room)> process = [](Room &room){}) :
+      Room(name, std::nullopt, -1, -1, mq135, ppm_vpin, ppm_mul, led_pin, led_vpin, -1, -1, -1, process) {};
     Room(const char* name, const int servo_pin, const int servo_vpin, const int init_servo_angle, const int led_pin, const int led_vpin, std::function<void(Room &room)> process = [](Room &room){}) :
-      Room(name, std::nullopt, -1, -1, std::nullopt, -1, led_pin, led_vpin, servo_pin, servo_vpin, init_servo_angle, process) {};
+      Room(name, std::nullopt, -1, -1, std::nullopt, -1, 1.0, led_pin, led_vpin, servo_pin, servo_vpin, init_servo_angle, process) {};
 
-    Room(const char* name, DHT dht, const int temperature_vpin, const int humidity_vpin, MQ135 mq135, const int ppm_vpin, const int led_pin, const int led_vpin, std::function<void(Room &room)> process = [](Room &room){}) :
-      Room(name, dht, temperature_vpin, humidity_vpin, mq135, ppm_vpin, led_pin, led_vpin, -1, -1, -1, process) {};
+    Room(const char* name, DHT dht, const int temperature_vpin, const int humidity_vpin, MQ135 mq135, const int ppm_vpin, const int ppm_mul, const int led_pin, const int led_vpin, std::function<void(Room &room)> process = [](Room &room){}) :
+      Room(name, dht, temperature_vpin, humidity_vpin, mq135, ppm_vpin, ppm_mul, led_pin, led_vpin, -1, -1, -1, process) {};
     Room(const char* name, DHT dht, const int temperature_vpin, const int humidity_vpin, const int servo_pin, const int servo_vpin, const int init_servo_angle, const int led_pin, const int led_vpin, std::function<void(Room &room)> process = [](Room &room){}) :
-      Room(name, dht, temperature_vpin, humidity_vpin, std::nullopt, -1, led_pin, led_vpin, servo_pin, servo_vpin, init_servo_angle, process) {};
+      Room(name, dht, temperature_vpin, humidity_vpin, std::nullopt, -1, 1.0, led_pin, led_vpin, servo_pin, servo_vpin, init_servo_angle, process) {};
 
-    Room(const char* name, std::optional<DHT> dht, const int temperature_vpin, const int humidity_vpin, std::optional<MQ135> mq135, const int ppm_vpin, const int led_pin, const int led_vpin, const int servo_pin, const int servo_vpin, const int init_servo_angle, std::function<void(Room &room)> process = [](Room &room){}) :
+    Room(const char* name, std::optional<DHT> dht, const int temperature_vpin, const int humidity_vpin, std::optional<MQ135> mq135, const int ppm_vpin, const float ppm_mul, const int led_pin, const int led_vpin, const int servo_pin, const int servo_vpin, const int init_servo_angle, std::function<void(Room &room)> process = [](Room &room){}) :
       name(name),
       dht(dht), humidity_vpin(humidity_vpin), temperature_vpin(temperature_vpin),
-      mq135(mq135), ppm_vpin(ppm_vpin),
+      mq135(mq135), ppm_vpin(ppm_vpin), ppm_mul(ppm_mul),
       led_pin(led_pin), led_vpin(led_vpin),
       servo_pin(servo_pin), servo_vpin(servo_vpin), init_servo_angle(init_servo_angle),
       process_func(process)
-      {data.manual_servo_angle = init_servo_angle;};
+      {
+        data.manual_servo_angle = init_servo_angle;
+        servo = Servo();
+      };
   private:
     Servo servo;
     std::function<void(Room &room)> process_func = [](Room &room){};
@@ -256,7 +265,7 @@ Room rooms[4] {
       Blynk.resolveAllEvents("left_humidity_high");
     }
   }),
-  Room("Back Right", DHT(D4, DHTTYPE), V10, V11, D10, V14, 0, D5, V13, [](Room &room){
+  Room("Back Right", DHT(D4, DHTTYPE), V10, V11, D10, V14, 180, D5, V13, [](Room &room){
     if (!room.data.temperature_event && room.data.temperature > TEMPERATURE_THRESHOLD) {
       room.setServo(OPEN_ANGLE);
 
@@ -285,7 +294,7 @@ Room rooms[4] {
       Blynk.resolveAllEvents("right_humidity_high");
     }
   }),
-  Room("Front Left", MQ135(A0), V22, D6, V23, [](Room &room){
+  Room("Front Left", MQ135(A0), V22, 0.0001, D6, V23, [](Room &room){
     if (!room.data.ppm_event && room.data.ppm > PPM_THRESHOLD) {
       tone(BUZZER_PIN, ALARM_FREQUENCY);
       room.setLED(HIGH);
@@ -306,7 +315,7 @@ Room rooms[4] {
       Blynk.resolveAllEvents("left_co2_high");
     }
   }),
-  Room("Front Right", MQ135(A1), V32, D7, V33, [](Room &room){
+  Room("Front Right", MQ135(A1), V32, 1.0, D7, V33, [](Room &room){
     if (!room.data.ppm_event && room.data.ppm > PPM_THRESHOLD) {
       tone(BUZZER_PIN, ALARM_FREQUENCY);
       room.setLED(HIGH);
